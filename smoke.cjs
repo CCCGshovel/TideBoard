@@ -213,6 +213,45 @@ async function verify(){
   run("back();validate(P)")
   assert.deepEqual(snapshot(),edited)
   console.log('OK — slip, pointer cancel, source limits, group selection, movement, locks, delete, undo')
+  // No browser API, two modelContext variants, and the ToolManager draft.
+  run("demo();P.shots[1].prompt='HIDDEN_PROMPT';P.lines=[{start:46,len:6,text:'across-cut'}];P.shots[1].fx={len:12,type:'mix',note:'test'};go(48)")
+  assert.equal(run('webReads'),0)
+  assert.equal(run('webState'),'未检测到接口')
+  let viaClipboard
+  ctx.navigator={clipboard:{writeText:async text=>{viaClipboard=text}}}
+  await run("copyReview(discussionText())")
+  assert(viaClipboard.includes('535f')&&!viaClipboard.includes('HIDDEN_PROMPT'))
+  assert.equal(run('webReads'),0)
+  const api={registerTool(t){active[t.name]=t}}
+  let active={}
+  for(const surface of ['document','navigator','window']){
+    active={}
+    document.modelContext=surface==='document'?api:null
+    ctx.navigator.modelContext=surface==='navigator'?api:null
+    ctx.window.toolManager=surface==='window'?api:null
+    await run('registerDiscussion()')
+    assert.equal(run('webState'),'已注册 · 未读')
+    assert.deepEqual(Object.keys(active),['get_storyboard','get_current_shot'])
+    const before=snapshot()
+    const full=await active.get_storyboard.execute({})
+    const txt=full.text??full.content[0].text
+    assert(txt.includes('535f')&&txt.includes('[415,535)')&&txt.includes('across-cut'))
+    assert(txt.includes('入镜过渡 叠化')&&txt.includes('[42,54)')&&!txt.includes('HIDDEN_PROMPT'))
+    assert(!txt.includes('blob:')&&!txt.includes('.webp')&&!txt.includes('base64'))
+    assert.equal(txt.split('\n')[0].split(' ').at(-1),nodes.reviewStatus.textContent.split(' ').at(-1))
+    assert.deepEqual(snapshot(),before)
+    run('go(47)')
+    const nearby=await active.get_current_shot.execute({})
+    const current=nearby.text??nearby.content[0].text
+    assert(current.includes('【当前】#1')&&current.includes('【进行中】')&&!current.includes('[415,535)'))
+    assert.notEqual(current.split('\n')[0],txt.split('\n')[0])
+    run("go(48);P.shots[1].scene='updated'")
+    const again=await active.get_current_shot.execute({})
+    const fresh=again.text??again.content[0].text
+    assert(fresh.includes('【当前】#2')&&fresh.includes('updated'))
+  }
+  assert.equal(run('webReads'),9)
+  console.log('OK — simulated WebMCP registration, fresh reads, shot boundaries, timing and clipboard fallback')
   console.log('OK — startup, history, transition, TIDE2, trim curves, LRC, schedule, ripple, crossfade, lyrics, duration, linked delete')
 }
 verify().catch(e=>{console.error(e);process.exitCode=1})

@@ -36,7 +36,7 @@ function collect(){
   for(const [k,v] of files)if(!active.has(k)){v.node?.pause?.();URL.revokeObjectURL(v.url);files.delete(k)}
 }
 function reset(p,t=0,txt='新工程'){
-  pause();tool='select';paintTools();P=p;frame=t;index=at(frame);dirty=false;sel=clipboard=null;stage='draft';undo.length=redo.length=0
+  pause();tool='select';paintTools();if(P)resetReview();P=p;frame=t;index=at(frame);dirty=false;sel=clipboard=null;stage='draft';undo.length=redo.length=0
   loop=false;$('loop').classList.remove('on');$('zoom').value=0;$('scroll').scrollTop=0;setStatus(txt);rebuild()
 }
 function rebuild(){
