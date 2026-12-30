@@ -1,7 +1,7 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>潮汐 · 音乐分镜台 0.2</title>
-<style>/*STYLE*/</style>
-<header><div class="logo"><svg width="29" height="26" viewBox="0 0 32 26" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M2 11v4m6-9v14m6-18v22m6-17v12m6-9v6"/></svg>潮汐 <small>0.2</small></div><div class="rule"></div><input id="project" aria-label="项目名" title="点击修改项目名"><small id="state"></small><div class="grow"></div><button id="help" class="clear">使用指南</button><button id="fresh" class="clear">新建</button><button id="open">打开工程</button><button id="save">保存工程</button><button class="accent" id="export">导出分镜稿 ↓</button></header>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>潮汐 · 音乐分镜台 0.3</title>
+<style>/*STYLE*/</style></head><body>
+<header><div class="logo"><svg width="29" height="26" viewBox="0 0 32 26" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M2 11v4m6-9v14m6-18v22m6-17v12m6-9v6"/></svg>潮汐 <small>0.3</small></div><div class="rule"></div><input id="project" aria-label="项目名" title="点击修改项目名"><small id="state"></small><div class="grow"></div><button id="help" class="clear">使用指南</button><button id="fresh" class="clear">新建</button><button id="open">打开工程</button><button id="save">保存工程</button><button class="accent" id="export">导出分镜稿 ↓</button></header>
 <main>
 <aside class="left"><div class="head"><b>分镜</b><small id="count"></small><div class="grow"></div><button id="bulk" title="从当前镜头起，按文件名排序依次填入">批量填入</button></div><div class="scroll" id="list"></div></aside>
 <section class="viewer">
@@ -40,7 +40,12 @@
 </div>
 <div id="tapBar" class="row" hidden><b class="mint">听歌打点</b><span class="grow ell" id="coming"></span><button id="tap">标下一句 T</button><button id="finishTap">结束打点</button></div>
 <div class="tracks">
-<div id="rail"></div><div id="scroll"><div id="strip"></div></div>
+<nav id="editTools" aria-label="时间轴工具">
+<button id="tool-select" title="选择 (V)"><svg viewBox="0 0 24 24"><path d="M5 3l14 10-7 1-4 7Z"/></svg>选择 <kbd>V</kbd></button>
+<button id="tool-slip" title="外滑 (Y) · 保持位置和时长"><svg viewBox="0 0 24 24"><path d="M3 4v16m18-16v16M6 12h12m-8-4-4 4 4 4m4-8 4 4-4 4"/></svg>外滑 <kbd>Y</kbd></button>
+<button id="tool-forward" title="前向选择 (A) · Shift 点击限单轨"><svg viewBox="0 0 24 24"><path d="M3 5v14m5-13 6 6-6 6m7-12 6 6-6 6"/></svg>前向 <kbd>A</kbd></button>
+<button id="tool-backward" title="后向选择 (Shift+A) · Shift 点击限单轨"><svg viewBox="0 0 24 24"><path d="M21 5v14M16 6l-6 6 6 6M9 6l-6 6 6 6"/></svg>后向 <kbd>⇧A</kbd></button>
+</nav><div id="rail"></div><div id="scroll"><div id="strip"></div></div>
 </div>
 </section>
 <footer><span class="mint">●　本地运行</span><span id="hint" class="ell grow"></span><span>24 fps　·　视频静音　·　Ctrl + S 保存副本</span></footer>
@@ -51,4 +56,4 @@
 <dialog id="dlg"><h3 id="subject"></h3><div id="body"></div><p id="warn"></p><div id="buttons" class="row"></div></dialog>
 <div id="toast" hidden></div>
 <!--SCRIPTS-->
-</html>
+</body></html>

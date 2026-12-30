@@ -36,7 +36,7 @@ function collect(){
   for(const [k,v] of files)if(!active.has(k)){v.node?.pause?.();URL.revokeObjectURL(v.url);files.delete(k)}
 }
 function reset(p,t=0,txt='新工程'){
-  pause();P=p;frame=t;index=at(frame);dirty=false;sel=clipboard=null;stage='draft';undo.length=redo.length=0
+  pause();tool='select';paintTools();P=p;frame=t;index=at(frame);dirty=false;sel=clipboard=null;stage='draft';undo.length=redo.length=0
   loop=false;$('loop').classList.remove('on');$('zoom').value=0;$('scroll').scrollTop=0;setStatus(txt);rebuild()
 }
 function rebuild(){
@@ -103,6 +103,10 @@ function panel(){
   $('merge').disabled=!!sel||index===0||P.lockV
   $('split').disabled=['track','fx'].includes(sel?.kind)
   for(const id of ['del','ripple','syncDel'])$(id).disabled=sel?.kind==='track'||(sel?.kind==='fx'&&id!=='del')
+  if(groupActive()){
+    $('split').disabled=$('syncDel').disabled=true
+    return selectionPanel()
+  }
   if(sel)return inspectItem()
   const s=shot()
   $('panel').textContent='导演分镜';$('range').textContent=span(index)
@@ -168,7 +172,7 @@ function sync(force=false){
     n.style.opacity=alpha;n.style.zIndex=next.length
     if(!visible.includes(n))$('screen').insertBefore(n,$('cue'))
     if(a?.kind==='video'&&n.readyState>=1){
-      let t=Math.max(0,(Math.min(frame,end(P.shots.indexOf(q))-1)-q.start)/f)+(q.offset||0)
+      let t=Math.max(0,(Math.min(frame,end(P.shots.indexOf(q))-1)-q.start)/f)+(drag?.op==='slip'&&drag.c===q?drag.preview/f:(q.offset||0))
       const fin=t>=n.duration-.02
       if(!playing||fin||frame<q.start||q!==s)n.pause()
       if(force||Math.abs(n.currentTime-t)>.105)try{n.currentTime=Math.min(t,Math.max(0,n.duration-.025))}catch{}

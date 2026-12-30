@@ -2,7 +2,7 @@ const fs = require('node:fs')
 const read = name => fs.readFileSync(__dirname+'/'+name,'utf8')
 const old = read('legacy/v0.1/TideBoard.html')
 const pack = old.match(/<script>const pack=.*?<\/script>/)[0]
-const script = ['model','editor','sound','timeline','actions'].map(name=>read('src/'+name+'.js')).join('\n')
+const script = ['model','editor','sound','timeline','tools','actions'].map(name=>read('src/'+name+'.js')).join('\n')
 const out = read('src/page.html')
  .replace('/*STYLE*/',()=>read('src/style.css'))
  .replace('<!--SCRIPTS-->',()=>pack+'<script>\n'+script+'\n</script>')

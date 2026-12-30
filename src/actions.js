@@ -45,6 +45,7 @@ function syncRange(p,a,b,rows){
 }
 function del(mode){
   pause()
+  if(groupActive())return deleteSelection(mode)
   if(sel?.kind==='track')return
   if(sel?.kind==='fx'){
     if(P.lockV)return msg('画面已锁定')
@@ -163,6 +164,7 @@ function addLine(){
 }
 function tap(){
   if(!P.queue.length)return
+  if(groupActive())return msg('请先按 Esc 取消选区')
   if(P.lockT)return msg('词句轨已锁定')
   let prev=P.lines.at(-1)
   if(prev&&prev.start>=frame)return msg('新句起点需要在上一句之后')
@@ -286,7 +288,7 @@ function createProject(){
     },'accent')])
 }
 function guide(){
-  dialog('潮汐 · 粗剪速查','<b>开始</b><p>拖入音乐，用选段新建工程，或加入现有音轨。空格播放，左右键逐帧，按住 Shift 每次一秒。时间码为分、秒、帧。</p><b>分镜与过渡</b><p>点画面轨，按 S 新开一镜，拖切点调时长。点左侧镜头，分别填写草稿、提示词并放入静帧和动态。视频静音，超长部分裁掉，不足补末帧。选前镜添加过渡，点橙色块编辑。</p><b>词句</b><p>导入 LRC，或把每行一句的文本粘贴进去。按空格播放，每到句首按 T。最后一句默认持续到片尾。点词句中间按 S，指定前半句字数。</p><b>音频</b><p>点片段后用时间尺定位，S 切开。可拖动、跨轨、拖两端裁切。Ctrl+C / V 复制粘贴。淡化中的片段切开后转为音量关键帧。点击轨道名设置整轨音量。</p><b>删除与备份</b><p>Delete 留空，Shift+Delete 仅当前轨前移。联动删除包含当前轨及勾选的未锁定轨。Ctrl+Z 撤销，Ctrl+Shift+Z 重做。Ctrl+S 保存包含原素材的工程副本，退出前请确认已下载。</p>')
+  dialog('潮汐 · 粗剪速查','<b>外滑 · Y</b><p>在音频或用于预演的视频上左拖取更晚的部分，右拖取更早的部分。保持时间轴位置、时长和切点。左右键微调一帧，Shift 微调五帧。片段占满素材时请先裁短。</p><b>前向 A / 后向 Shift+A</b><p>点片段，选它及同方向未锁定轨道上的内容。跨过起点或终点的长段不动。按住 Shift 点击只选本轨。拖动高亮片段，或在右侧输入移动帧数。V 回普通选择，Esc 清除。拖动中 Esc 可取消本次移动。</p><b>开始</b><p>拖入音乐，用选段新建工程，或加入现有音轨。空格播放，左右键逐帧，按住 Shift 每次一秒。时间码为分、秒、帧。</p><b>分镜与过渡</b><p>点画面轨，按 S 新开一镜，拖切点调时长。点左侧镜头，分别填写草稿、提示词并放入静帧和动态。视频静音，超长部分裁掉，不足补末帧。选前镜添加过渡，点橙色块编辑。</p><b>词句</b><p>导入 LRC，或把每行一句的文本粘贴进去。按空格播放，每到句首按 T。最后一句默认持续到片尾。点词句中间按 S，指定前半句字数。</p><b>音频</b><p>点片段后用时间尺定位，S 切开。可拖动、跨轨、拖两端裁切。Ctrl+C / V 复制粘贴。淡化中的片段切开后转为音量关键帧。点击轨道名设置整轨音量。</p><b>删除与备份</b><p>Delete 留空，Shift+Delete 仅当前轨前移。联动删除包含当前轨及勾选的未锁定轨。Ctrl+Z 撤销，Ctrl+Shift+Z 重做。Ctrl+S 保存包含原素材的工程副本，退出前请确认已下载。</p>')
 }
 let pickRow=0
 function pickMedia(k){
@@ -345,10 +347,12 @@ document.ondrop=async e=>{
   put(fs,n?+n.dataset.i:index)
 }
 document.onkeydown=e=>{
+  if(e.key==='Escape'&&drag?.op){e.preventDefault();finishToolDrag(true);return}
   if(e.isComposing||busy||drag||$('dlg').open)return
   const mod=e.ctrlKey||e.metaKey,k=e.key.toLowerCase()
   if(mod&&k==='s'){e.preventDefault();save();return}
   if(e.target.matches('textarea,input:not([type=range]):not([type=checkbox]),select'))return
+  if(toolKeys(e,k,mod))return
   const cmd=mod?{z:()=>back(e.shiftKey),y:()=>back(true),c:copyPart,v:()=>pastePart()}[k]:
     {' ':start,s:split,t:tap,delete:()=>del(e.shiftKey?1:0),arrowleft:()=>go(frame-(e.shiftKey?f:1)),arrowright:()=>go(frame+(e.shiftKey?f:1)),home:()=>go(0),end:()=>go(P.len-1),escape:()=>choose(null)}[k]
   if(typeof cmd==='function'&&!e.altKey){e.preventDefault();if(!e.repeat||k.startsWith('arrow'))cmd()}

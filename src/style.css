@@ -70,3 +70,15 @@ button,textarea,input,select{transition:border-color .1s}button{padding:5px 9px}
 #toast{bottom:28px}#now{min-width:0}#inspector label input{margin-top:4px}
 @media(max-width:1180px){.tools button{padding:4px 6px}.transport{gap:4px}.transport button{padding:4px 6px}.tools .rule{display:none}}
 #list{position:relative}.space{height:20px}#strip .lane{min-width:100%}.tools input[type=range]{padding:0}
+#editTools{background:#141a21;border-right:1px solid #36414f;display:flex;flex-direction:column;flex:0 0 66px;padding:4px;gap:3px;overflow:auto}
+#editTools button{font-size:11px;line-height:16px;flex:1;max-height:58px;border-radius:5px;padding:1px 2px;color:#bfcadd;background:none;border-color:transparent}
+#editTools svg{display:block;margin:0 auto 2px;width:19px;height:19px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8}
+#editTools kbd{font:10px monospace;opacity:.85}
+#editTools button:hover{background:#273441}
+#editTools button.on{background:#1d3938;color:#80f3d1;border-color:#417768}
+#strip:not([data-tool=select]) :is(.cut,.edge){pointer-events:none;opacity:0}
+#strip[data-tool=slip] :is(.audio,.shot){cursor:ew-resize!important}
+#strip:is([data-tool=forward],[data-tool=backward]) [data-lane] .block{cursor:crosshair!important}
+#strip .batch,#strip .slipping{box-shadow:inset 0 0 0 2px #9ff9e0;z-index:4;cursor:grab!important;filter:brightness(1.26)}
+#strip .batch:after,#strip .slipping:after{content:'';position:absolute;inset:0;background:#78f9d51a;pointer-events:none;border:2px solid #99f7df;border-radius:5px}
+#strip .blocked:after{border-color:#ff996e}

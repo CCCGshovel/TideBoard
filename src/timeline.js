@@ -7,8 +7,9 @@ function timeline(){
     let h=el('div','channel'),l=el('div','lane')
     l.style.height=h.style.height=height+'px'
     if(trackNo!=null){
+      l.dataset.lane=trackNo
       const box=el('input');box.type='checkbox';box.title='参与联动删除';box.checked=!!sync;box.disabled=!!lock
-      const change=key=>{pause();remember();if(trackNo>=0)P.tracks[trackNo][key]=!P.tracks[trackNo][key];else{const k=key+(trackNo===-1?'T':'V');P[k]=!P[k]}rebuild()}
+      const change=key=>{pause();remember();if(key==='lock'&&groupActive())sel=null;if(trackNo>=0)P.tracks[trackNo][key]=!P.tracks[trackNo][key];else{const k=key+(trackNo===-1?'T':'V');P[k]=!P[k]}rebuild()}
       box.onchange=()=>change('sync')
       const name=btn(label,()=>{
         if(trackNo>=0)choose({kind:'track',row:trackNo})
@@ -41,6 +42,7 @@ function timeline(){
   fx.dataset.fx='1'
   P.shots.forEach((s,i)=>{
     const n=block(v,'shot'+(s.gap?' gap':''),{start:s.start,len:end(i)-s.start},title(s),!sel&&index===i)
+    if(isSelected(s))n.classList.add('batch')
     n.id='c'+i;n.dataset.i=i;n.style.cursor='pointer'
     if(index===i)n.classList.add('current')
     const film=el('div','film');thumb(film,s);n.append(film)
@@ -48,6 +50,7 @@ function timeline(){
       const h=el('div','cut');h.dataset.cut=i;h.style.left=s.start*px-4+'px';v.append(h)
       if(s.fx){
         let z=block(fx,'effect',fxRange(P,i),fxLabels[s.fx.type],sel?.obj===s.fx)
+        if(isSelected(s))z.classList.add('batch')
         z.dataset.effect=i;z.style.cursor='pointer'
       }
     }
@@ -56,6 +59,7 @@ function timeline(){
   function clips(parent,arr,row){
     arr.forEach((c,k)=>{
       const n=block(parent,row<0?'lyric':'audio',c,row<0?c.text:byID(c.id).name,sel?.obj===c)
+      if(isSelected(c))n.classList.add('batch')
       n.dataset.clip=k;n.dataset.track=row
       if(row>=0){let cv=el('canvas');meter(cv,c,c.len*px);n.append(cv)}
       for(let side of ['left','right']){
@@ -75,7 +79,7 @@ function timeline(){
   const needle=el('div');needle.id='needle';strip.append(needle);needle.style.left=frame*px+'px'
   rail.append(Object.assign(el('div'),{className:'space'}))
   $('tapBar').hidden=!P.queue.length;$('coming').textContent='还有 '+P.queue.length+' 句　'+(P.queue[0]||'')
-  $('hint').textContent='空格 播放　 S 切分　 ← → 逐帧　 拖两端裁切　 双击空轨添加　 Shift + Delete 单轨波纹'
+  $('hint').textContent=toolHint()
   r.scrollTop=oldY;r.scrollLeft=oldX;rail.scrollTop=r.scrollTop
 }
 $('scroll').onscroll=()=>$('rail').scrollTop=$('scroll').scrollTop
@@ -107,9 +111,10 @@ function moveItem(c,row,target,n){
   sel.row=target;frame=c.start;rebuild();return true
 }
 function beginDrag(e){
-  if(e.button||busy)return
+  if(e.button||busy||drag)return
   pause()
   const p=pos(e),n=e.target.closest('[data-clip]'),a=e.target.closest('[data-effect]'),cut=e.target.dataset.cut
+  if(beginToolDrag(e,p,n))return
   if(a){const j=+a.dataset.effect;go(P.shots[j].start);choose({kind:'fx',obj:P.shots[j].fx,j});return}
   drag={x:e.clientX,y:e.clientY,p}
   if(n){
@@ -130,6 +135,7 @@ $('strip').onpointerdown=beginDrag
 $('strip').onpointermove=e=>{
   if(!drag)return
   let d=drag,p=pos(e)
+  if(d.op)return previewToolDrag(d,e)
   if(d.c){
     if(Math.abs(e.clientX-d.x)<3&&Math.abs(e.clientY-d.y)<4&&!d.moved)return
     d.moved=true
@@ -155,7 +161,14 @@ $('strip').onpointermove=e=>{
   }
   frame=p;sync(true)
 }
+$('strip').onpointerup=e=>{
+  if(!drag?.op)return
+  if(e.clientX!==drag.x||drag.dx)previewToolDrag(drag,e)
+  finishToolDrag()
+}
+$('strip').onpointercancel=()=>{if(drag?.op)finishToolDrag(true)}
 $('strip').onlostpointercapture=()=>{
+  if(drag?.op)return finishToolDrag(true)
   const d=drag;drag=null;if(!d)return
   if(d.c&&d.moved){
     if(moveItem(d.c,d.row,d.target,d.newClip))return
@@ -166,6 +179,7 @@ $('strip').onlostpointercapture=()=>{
   else if(!sel){panel();document.querySelectorAll(".picked").forEach(n=>{n.classList.remove("picked")})}
 }
 $('strip').ondblclick=e=>{
+  if(tool!=='select'||groupActive())return
   if(document.elementFromPoint(e.clientX,e.clientY)?.closest('.block'))return
   const y=e.clientY-$('strip').getBoundingClientRect().top
   if(y>=88&&y<114)addFX(true)
