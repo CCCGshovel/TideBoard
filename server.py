@@ -1,5 +1,7 @@
 """TideBoard: single-writer, loopback-only project store. Python 3.9+, stdlib only."""
 import argparse
+import sys
+from datetime import datetime, timezone
 import json
 import os
 import re
@@ -13,12 +15,35 @@ from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 BASE = Path(__file__).resolve().parent
+# Embeddable Windows Python may omit the script directory.
+sys.path.insert(0,str(BASE))
+import tide_mcp
+
 ROOT = BASE / 'Projects'
 KEY = secrets.token_urlsafe(32)
 LOCK = threading.RLock()
 OWNER = ''
 REVIEW = None
 STAMP = 0
+MCP_TOKEN = None
+LAST_READ = None
+
+
+def set_mcp(port, token):
+    global MCP_TOKEN, LAST_READ
+    if token == MCP_TOKEN:
+        return
+    path = tide_mcp.ticket(port)
+    if token:
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        atomic(path, lambda f:f.write(token.encode('ascii')))
+    else:
+        try:
+            path.unlink(missing_ok=True)
+        except OSError:
+            pass  # Revocation is enforced in memory even if cleanup fails.
+    MCP_TOKEN, LAST_READ = token, None
+
 
 def check(value, message='无效请求', code=400):
     if not value:
@@ -112,7 +137,8 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
 
     def handle_api(self):
-        global OWNER, REVIEW, STAMP
+        global OWNER, REVIEW, STAMP, LAST_READ
+        port=self.server.server_port
         req=self.path
         post=self.command=='POST'
         host='127.0.0.1:'+str(self.server.server_port)
@@ -125,6 +151,11 @@ class Handler(BaseHTTPRequestHandler):
                 age=time.monotonic()-STAMP
                 check(age<45,'编辑页连接已中断，请回到编辑页再试。',409)
                 result={**REVIEW[1],'ageSeconds':round(age,1)}
+                name=self.headers.get('X-Tide-Tool')
+                if name in tide_mcp.TOOLS and MCP_TOKEN == REVIEW[0]:
+                    receipt='M-'+secrets.token_hex(4)
+                    result['receipt']=receipt
+                    LAST_READ={'receipt':receipt,'name':name,'frame':result['frame']}
             return self.send(200,result)
         check(secrets.compare_digest(self.headers.get('X-Editor',''),KEY),'请从本机启动窗口打开编辑器。',403)
         page=ident(self.headers.get('X-Page',''))
@@ -151,11 +182,20 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200,f,'application/octet-stream')
         check(post and 0<length<=32*1024**2,'工程描述过大或为空')
         data=json.loads(self.rfile.read(length))
+        if req in ('/mcp-config','/mcp-test'):
+            with LOCK:
+                check(OWNER==page,'另一页面已接管',409)
+                if req=='/mcp-config':
+                    return self.send(200,{'config':tide_mcp.command(port),'last':LAST_READ})
+                check(MCP_TOKEN,'请先开启本地 MCP',400)
+            # The probe makes another loopback request. Never wait while holding LOCK.
+            return self.send(200,tide_mcp.probe(port))
         with LOCK:
             if req=='/claim':
                 if OWNER and OWNER!=page and data.get('takeover') is not True:
                     result={'occupied':True}
                 else:
+                    set_mcp(port,None)
                     OWNER,REVIEW=page,None
                     last=ROOT/'last.txt'
                     result={'current':last.read_text('ascii') if last.exists() else ''}
@@ -186,7 +226,11 @@ class Handler(BaseHTTPRequestHandler):
                     atomic(path,lambda f:f.write(encode(data)))
                     result={}
                 elif req=='/publish':
-                    REVIEW=(ident(data['token']),data['snapshot']) if data.get('token') else None
+                    new=(ident(data['token']),data['snapshot']) if data.get('token') else None
+                    if new:
+                        new[1]['meta']['publishedAt']=datetime.now(timezone.utc).isoformat()
+                    set_mcp(port,new[0] if new and data.get('mcp') is True else None)
+                    REVIEW=new
                     STAMP=time.monotonic()
                     result={}
                 else:
@@ -217,10 +261,13 @@ if __name__=='__main__':
     with ThreadingHTTPServer(('127.0.0.1',args.port),Handler) as httpd:
         url='http://127.0.0.1:%d/#%s'%(httpd.server_port,KEY)
         print(url,flush=True)
-        print('TideBoard 0.3.1 | Private editor URL above. Do not share it. Keep this window open. Ctrl+C to exit.',flush=True)
+        print('TideBoard 0.3.2 | Private editor URL above. Do not share it. Keep this window open. Ctrl+C to exit.',flush=True)
         if not args.no_browser:
             webbrowser.open(url)
         try:
             httpd.serve_forever()
         except KeyboardInterrupt:
             pass
+        finally:
+            with LOCK:
+                set_mcp(httpd.server_port,None)

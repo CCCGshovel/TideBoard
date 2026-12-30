@@ -1,6 +1,6 @@
 // Loopback-only editor. Media are copied once; JSON and playhead have separate save paths.
 const makeId=()=>crypto.randomUUID().replaceAll('-','')
-let session=null,localProject=null,writing=false,sharing='',readMarks=null
+let session=null,localProject=null,writing=false,sharing='',mcpOn=false,readMarks=null
 function assetKey(a){
   const ext=a.name.split('.').pop().toLowerCase()
   return a.kind+'-'+makeId()+'.'+(/^(mp3|wav|ogg|flac|m4a|webm|mp4|mov|jpg|jpeg|png|webp|gif)$/.test(ext)?ext:'bin')
@@ -31,7 +31,7 @@ function discussionSnapshot(p){
   const clean=s=>String(s??'').replace(/\s+/g,' ').trim()
   const solo=P.tracks.some(t=>t.solo)
   return {
-    meta:{appVersion:'0.3.1',projectId:p.id,pageInstanceId:session.id,revision:p.revision,
+    meta:{appVersion:'0.3.2',projectId:p.id,pageInstanceId:session.id,revision:p.revision,
       savedRevision:p.revision,viewRevision:p.viewRevision,lastModified:p.modified,source:p.source,dirty},
     title:clean(P.title),len:P.len,frame,range:validMarks(),sections:sectionList().map(({name,a,b})=>({name,a,b})),
     outline:String(P.outline||''),
@@ -95,7 +95,7 @@ async function synchronize(){
     if(view!==p.view){p.view=view;p.viewRevision++}
     const fingerprint=p.revision+'-'+p.viewRevision+'-'+sharing
     if(sharing&&(fingerprint!==p.sent||Date.now()-p.sentAt>9000)){
-      await request('publish',{token:sharing,snapshot:discussionSnapshot(p)})
+      await request('publish',{token:sharing,mcp:mcpOn,snapshot:discussionSnapshot(p)})
       p.sent=fingerprint;p.sentAt=Date.now()
     }
     session.error=''
@@ -196,31 +196,90 @@ function paintRange(){
   }
 }
 function reviewUrl(){return location.origin+'/review#'+sharing}
+async function startDiscussion(mcp){
+  if(writing||busy||sharing){$('warn').textContent='正在同步，请稍后再试';return}
+  sharing=makeId();mcpOn=mcp
+  await synchronize()
+  if(session.error||!localProject.sent.endsWith(sharing)){
+    sharing='';mcpOn=false
+    await request('publish',{}).catch(()=>{})
+    $('warn').textContent=session.error||'请等待自动保存完成后重试。'
+    return
+  }
+  paintShare();closeDlg();shareDialog()
+  if(!mcp)try{await navigator.clipboard.writeText(reviewUrl());msg('讨论链接已复制')}catch{$('discussionUrl').select();$('warn').textContent='请手动复制讨论链接。'}
+}
+async function stopDiscussion(){
+  if(writing||busy){$('warn').textContent='正在同步，请稍后再试';return}
+  writing=true
+  try{
+    await request('publish',{})
+    sharing='';mcpOn=false;closeDlg();paintShare();msg('已停止讨论')
+  }catch(e){$('warn').textContent='未确认停止，请检查本机服务。'+e.message}
+  finally{writing=false}
+}
+async function showMcpConfig(){
+  const area=$('mcpText')
+  try{
+    const {config,last}=await request('mcp-config')
+    if(!mcpOn||area!==$('mcpText'))return
+    const forms=[JSON.stringify({mcpServers:{tideboard:config}},null,2),
+      '[mcp_servers.tideboard]\ncommand = '+JSON.stringify(config.command)+'\nargs = '+JSON.stringify(config.args)]
+    const select=$('mcpFormat')
+    const update=()=>{$('mcpCopy').textContent='复制配置';area.value=forms[select.selectedIndex];area.rows=Math.min(9,area.value.split('\n').length+1)}
+    select.onchange=update;update()
+    $('mcpCopy').onclick=async()=>{
+      try{await navigator.clipboard.writeText(area.value);$('mcpCopy').textContent='已复制'}
+      catch{area.select();$('warn').textContent='请按 Ctrl+C 复制。'}
+    }
+    $('lastRead').textContent=last?'最近取数（含自检） · '+last.name+' · '+last.frame+'f · '+last.receipt:'尚无取数记录。外部客户端调用后，重新打开此窗口核对。'
+  }catch(e){$('warn').textContent=e.message}
+}
+async function testMcp(){
+  const out=$('lastRead')
+  if(out.dataset.running)return
+  out.dataset.running='1'
+  out.textContent='正在启动本地 MCP 并读取当前镜头…'
+  try{
+    const r=await request('mcp-test')
+    if(r.error)throw Error(r.error)
+    if(r.projectId!==localProject.id)throw Error('工程不一致，请停止后重新开启。')
+    out.textContent='自检通过 · 4 个工具 · '+r.currentTitle+' · '+r.frame+'f · v'+r.revision+' · '+r.receipt+
+      (r.revision!==localProject.revision||r.frame!==frame||r.ageSeconds>8?' · 快照可能延迟，请复核。':'')
+  }catch(e){out.textContent='自检未通过 · '+e.message}
+  finally{delete out.dataset.running}
+}
 function shareDialog(){
   pause()
-  const on=!!sharing
-  dialog('导演讨论 · 只读','<p>开启后，本机讨论页可读取最新保存的草稿、词句、时间和项目大纲。不会提供素材文件、路径和生成提示词。请勿转发讨论链接。</p><p id="connectHelp"></p><input id="discussionUrl" readonly><p id="localInfo"></p>',[
-    btn(on?'停止讨论':'开启讨论并复制链接',async()=>{
-      if(writing||busy)return $('warn').textContent='正在同步，请稍后再试'
-      if(on){
-        try{await request('publish',{});sharing='';closeDlg();paintShare()}
-        catch(e){$('warn').textContent=e.message}
-      }else{
-        sharing=makeId();paintShare();await synchronize()
-        closeDlg();shareDialog()
-        if(!session.error)try{await navigator.clipboard.writeText(reviewUrl());msg('讨论链接已复制')}catch{$('discussionUrl').select();$('warn').textContent='请按 Ctrl+C 复制链接。'}
-      }
-    },on?'':'accent'),
-    ...(on?[btn('复制链接',()=>copyReview(reviewUrl()),'accent')]:[]),
-    btn('复制当前镜',()=>copyReview(directText(discussionSnapshot(localProject),'current')))])
-  $('connectHelp').textContent=on?'在同一台电脑的 ChatGPT 内置浏览器打开下方链接，保持本编辑页运行。':'每次重开编辑页或切换工程需重新开启。'
-  $('discussionUrl').hidden=!on
-  if(on)$('discussionUrl').value=reviewUrl()
-  $('localInfo').textContent='工程 '+localProject.id.slice(0,8)+' · 页面 '+session.id.slice(0,8)+' · 已保存版本 '+localProject.revision+' '+(session.error||'')
+  const intro='<p id="localInfo" class="mint"></p><p>只读最近同步的已保存草稿、大纲、词句和时间。未保存修改可能尚未同步。不提供原始素材、素材路径或生成提示词。</p>'
+  const copy=btn('复制当前镜',()=>copyReview(directText(discussionSnapshot(localProject),'current')))
+  const actions=[copy]
+  let body
+  if(!sharing){
+    body='<p><b>本地 MCP</b>　同一系统用户下的本机程序可通过标准输入输出读取。仅在可信电脑开启，无需打开讨论网页。</p><p><b>网页讨论</b>　复制只读链接，在同一电脑的 ChatGPT 内置浏览器打开。</p>'
+    actions.push(btn('开启网页讨论并复制链接',()=>startDiscussion(false)),btn('开启本地 MCP',()=>startDiscussion(true),'accent'))
+  }else{
+    actions.push(btn('停止讨论',stopDiscussion))
+    if(mcpOn){
+      body='<p>① 点击「本地自检」检查工具列表并读取当前镜头。自检不会调用模型。</p><p id="lastRead" class="mint"></p><p>② 首次使用时，将下方配置合并到本机客户端，然后重新连接。不要覆盖原有配置。</p><div class="row"><select id="mcpFormat" aria-label="客户端配置格式"><option>通用 JSON</option><option>Codex TOML</option></select><button id="mcpCopy">复制配置</button></div><textarea id="mcpText" aria-label="MCP 配置" readonly spellcheck="false"></textarea><p>③ 在本机客户端调用 tideboard 的 get_current_shot，重新打开此窗口核对 M- 开头的读取码。</p>'
+      actions.push(btn('本地自检',testMcp,'accent'))
+    }else{
+      body='<p>请在同一电脑的 ChatGPT 内置浏览器打开。链接有只读权限，请勿转发。</p><input id="discussionUrl" readonly>'
+      actions.push(btn('复制链接',()=>copyReview(reviewUrl()),'accent'))
+    }
+  }
+  dialog(mcpOn?'本地 MCP · 只读':sharing?'网页讨论 · 只读':'导演讨论 · 只读',intro+body,actions)
+  $('localInfo').textContent='工程 '+localProject.id.slice(0,8)+' · 已保存 v'+localProject.revision+' · '+frame+'f · 切换工程需重新开启'
+  if(mcpOn)showMcpConfig()
+  else if(sharing)$('discussionUrl').value=reviewUrl()
 }
-function paintShare(){$('reviewStatus').title='开启或关闭只读的本机讨论页';$('reviewStatus').textContent=sharing?'讨论中':'导演讨论';$('reviewStatus').classList.toggle('on',!!sharing)}
+function paintShare(){
+  $('reviewStatus').title='开启或关闭本机只读讨论'
+  $('reviewStatus').textContent=mcpOn?'MCP 已开启':sharing?'网页讨论中':'导演讨论'
+  $('reviewStatus').classList.toggle('on',!!sharing)
+}
 function resetLocal(source,record){
-  if(sharing){sharing='';request('publish',{}).catch(()=>msg('旧讨论页即将过期'))}
+  if(sharing){sharing='';mcpOn=false;request('publish',{}).catch(()=>msg('旧讨论页即将过期'))}
   newState(source,record);paintShare();paintRange()
 }
 async function bootLocal(){
