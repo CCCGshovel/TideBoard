@@ -261,7 +261,7 @@ if __name__=='__main__':
     with ThreadingHTTPServer(('127.0.0.1',args.port),Handler) as httpd:
         url='http://127.0.0.1:%d/#%s'%(httpd.server_port,KEY)
         print(url,flush=True)
-        print('TideBoard 0.3.2 | Private editor URL above. Do not share it. Keep this window open. Ctrl+C to exit.',flush=True)
+        print('TideBoard 0.3.3 | Private editor URL above. Do not share it. Keep this window open. Ctrl+C to exit.',flush=True)
         if not args.no_browser:
             webbrowser.open(url)
         try:

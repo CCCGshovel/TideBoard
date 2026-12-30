@@ -24,7 +24,7 @@ function toolHint(){
   if(tool==='slip')return 'Y 外滑　左拖取更晚的内容，右拖取更早的内容　← → 微调　Shift 五帧　V 选择'
   if(groupActive())return '已选 '+sel.members.size+' 段　拖动选区或 ← → 移动　Shift 五帧　Delete 删除　Esc 取消'
   if(isDirectional())return toolNames[tool]+'　点击片段或轨道空隙　Shift 点击限当前轨　锁定轨跳过　V 选择'
-  return '空格 播放　 S 切分　 ← → 逐帧　 双击空轨添加　 Shift + Delete 单轨波纹'
+  return 'Alt 滚轮缩放　 Ctrl 滚轮横移　 N 吸附　 Shift 拖动暂停吸附　 S 切分　 空格播放'
 }
 for(const k of Object.keys(toolNames))click('tool-'+k,()=>setTool(k))
 
@@ -69,7 +69,7 @@ function beginSlip(e,c,row,n,p){
   if(!info)return
   sel=row<0?null:{kind:'audio',obj:c,row}
   if(row<0)stage='video'
-  if(frame<c.start||frame>=c.start+info.size)frame=lim(p,c.start,c.start+info.size-1)
+  if(frame<c.start||frame>=c.start+info.size)frame=lim(p,Math.max(0,c.start),c.start+info.size-1)
   drag={...info,op:'slip',x:e.clientX,n,dx:0,preview:info.source}
   $('strip').setPointerCapture(e.pointerId)
   n.classList.add('slipping');panel();sync(true)
@@ -78,7 +78,7 @@ function beginSlip(e,c,row,n,p){
 function previewSlip(d,dx){
   d.dx=dx;d.preview=slipSource(d,dx)
   if(d.row===-2)sync(true)
-  else meter(d.n.querySelector('canvas'),{...d.c,src:d.preview},d.c.len*px)
+  else meter(d.n.querySelector('canvas'),visibleClip({...d.c,src:d.preview}),Math.min(stop(d.c),d.c.len)*px)
   const t=d.preview
   $('hint').textContent='外滑　素材 '+fmt(Math.round(t))+' → '+fmt(Math.round(t)+d.size)+'　入点变化 '+signed(Math.round(t-d.source))+' 帧'+(t!==d.source-dx?'　已到边界':'')
 }
@@ -101,10 +101,10 @@ function selectionBounds(){
   let lo=-Infinity,hi=Infinity,a=Infinity,b=0,count=0
   const rows=[]
   for(const {row,items} of editRows()){
-    let left=0,num=0
+    let left=null,num=0
     for(const x of items){
       if(!isSelected(x.c)){left=x.b;continue}
-      lo=Math.max(lo,left-x.a);a=Math.min(a,x.a);b=Math.max(b,x.b);num++
+      lo=Math.max(lo,left===null?Math.max(1-x.b,-7200*f-x.a):left-x.a);a=Math.min(a,x.a);b=Math.max(b,x.b);num++
     }
     if(!num)continue
     if(isLocked(row))return null
@@ -141,10 +141,14 @@ function moveSelection(dx){
   remember()
   const video=range.rows.find(r=>r.row===-2)
   const last=range.b+delta
-  if(video)P.len=Math.max(P.len,last)
-  else extend(P,last)
+  extend(P,last)
   for(const {items} of range.rows)for(const x of items)if(isSelected(x.c)){
-    x.a+=delta;x.b+=delta;x.c.start=x.a
+    x.a+=delta;x.b+=delta
+    if(items===video?.items&&x.a<0){
+      if(x.c.video)x.c.offset=(x.c.offset||0)-x.a/f
+      x.a=0
+    }
+    x.c.start=x.a
   }
   if(video)writeShots(video.items)
   frame=lim(frame+delta,range.a+delta,last-1);rebuild()
@@ -159,7 +163,7 @@ function deleteSelection(mode){
     const keep=[]
     let removed=0
     for(const x of items){
-      if(isSelected(x.c)){if(mode)removed+=x.b-x.a;continue}
+      if(isSelected(x.c)){if(mode)removed+=x.b-Math.max(0,x.a);continue}
       x.a-=removed;x.b-=removed;x.c.start=x.a;keep.push(x)
     }
     if(row===-2)writeShots(keep)
@@ -203,7 +207,7 @@ function beginToolDrag(e,p,n){
   if(!sel){panel();timeline();msg('该方向没有可选片段，请检查轨道锁');return true}
   const range=selectionBounds()
   if(!range){choose(null);return true}
-  drag={op:'group',x:e.clientX,dx:0,range,fresh,existing,c,row}
+  drag={op:'group',x:e.clientX,dx:0,range,fresh,existing,c,row,anchors:snapTargets(sel.members)}
   $('strip').setPointerCapture(e.pointerId)
   frame=p;sync(true);panel();timeline()
   drag.nodes=[...$('strip').querySelectorAll('.batch')]
@@ -213,13 +217,16 @@ function previewToolDrag(d,e){
   const dx=Math.round((e.clientX-d.x)/px)
   if(d.op==='slip')return previewSlip(d,dx)
   if(Math.abs(e.clientX-d.x)<3&&!d.moved)return
-  d.moved=true;d.dx=dx
-  const delta=lim(dx,d.range.lo,d.range.hi)
+  d.moved=true
+  const aligned=alignDelta(d.anchors,[d.range.a,d.range.b],dx,e,n=>n>=d.range.lo&&n<=d.range.hi)
+  d.dx=aligned.delta
+  const delta=lim(d.dx,d.range.lo,d.range.hi)
+  showSnap(aligned.target)
   for(const n of d.nodes){
     n.style.transform='translateX('+delta*px+'px)'
-    n.classList.toggle('blocked',dx!==delta)
+    n.classList.toggle('blocked',d.dx!==delta)
   }
-  $('hint').textContent='移动 '+sel.members.size+' 段　'+signed(delta)+' 帧　'+fmt(d.range.a+delta)+' → '+fmt(d.range.b+delta)+(dx!==delta?'　已到边界':'')
+  $('hint').textContent='移动 '+sel.members.size+' 段　'+signed(delta)+' 帧　'+fmt(d.range.a+delta)+' → '+fmt(d.range.b+delta)+(d.dx!==delta?'　已到边界':aligned.target!=null?'　吸附 '+fmt(aligned.target):'')
 }
 function finishToolDrag(cancel=false){
   const d=drag

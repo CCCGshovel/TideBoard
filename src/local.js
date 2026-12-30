@@ -31,7 +31,7 @@ function discussionSnapshot(p){
   const clean=s=>String(s??'').replace(/\s+/g,' ').trim()
   const solo=P.tracks.some(t=>t.solo)
   return {
-    meta:{appVersion:'0.3.2',projectId:p.id,pageInstanceId:session.id,revision:p.revision,
+    meta:{appVersion:'0.3.3',projectId:p.id,pageInstanceId:session.id,revision:p.revision,
       savedRevision:p.revision,viewRevision:p.viewRevision,lastModified:p.modified,source:p.source,dirty},
     title:clean(P.title),len:P.len,frame,range:validMarks(),sections:sectionList().map(({name,a,b})=>({name,a,b})),
     outline:String(P.outline||''),
@@ -42,9 +42,9 @@ function discussionSnapshot(p){
         notes:fields.filter(([k])=>!['ref','free'].includes(k)&&clean(s[k])).map(([k,l])=>l+'｜'+clean(s[k])).join('\n'),
         fx:r?{a:r.start,b:stop(r),type:fxLabels[s.fx.type],note:clean(s.fx.note)}:null}
     }),
-    lines:P.lines.map(c=>({a:c.start,b:stop(c),text:clean(c.text)})),
+    lines:P.lines.map(visibleClip).map(c=>({a:c.start,b:stop(c),text:clean(c.text)})),
     tracks:P.tracks.map((t,i)=>({label:'A'+(i+1)+(t.mute||solo&&!t.solo?' 静音':t.solo?' 独奏':' 启用'),
-      clips:t.clips.map(c=>({a:c.start,b:stop(c),src:c.src,fi:c.fi,fo:c.fo}))}))
+      clips:t.clips.map(visibleClip).map(c=>({a:c.start,b:stop(c),src:c.src,fi:c.fi,fo:c.fo}))}))
   }
 }
 function uiState(){
@@ -245,7 +245,7 @@ async function testMcp(){
     if(r.error)throw Error(r.error)
     if(r.projectId!==localProject.id)throw Error('工程不一致，请停止后重新开启。')
     out.textContent='自检通过 · 4 个工具 · '+r.currentTitle+' · '+r.frame+'f · v'+r.revision+' · '+r.receipt+
-      (r.revision!==localProject.revision||r.frame!==frame||r.ageSeconds>8?' · 快照可能延迟，请复核。':'')
+      (r.revision!==localProject.revision||r.frame!==frame||r.ageSeconds>12?' · 快照可能延迟，请复核。':'')
   }catch(e){out.textContent='自检未通过 · '+e.message}
   finally{delete out.dataset.running}
 }

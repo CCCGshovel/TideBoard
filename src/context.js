@@ -9,7 +9,7 @@ function directText(data,mode='story',args={}){
   const out=['潮汐 | '+data.title+' | 24 fps | '+len+' 帧 / '+sec(len)+' 秒 | '+shots.filter(s=>!s.gap).length+' 镜',
     '分:秒:帧，帧区间左闭右开。播放头 '+tc(frame)+' ('+frame+'f) '+label(shots[now])+'，镜内第 '+(frame-shots[now].a+1)+' 帧。',
     JSON.stringify(meta),'创作资料仅含文本和时间，未提供实际画面和声音。']
-  if(data.ageSeconds>8)out.push('注意：编辑页上次同步在 '+data.ageSeconds+' 秒前，可能有延迟。')
+  if(data.ageSeconds>12)out.push('注意：编辑页上次同步在 '+data.ageSeconds+' 秒前，可能有延迟。')
   if(mode==='outline')return out.concat('项目大纲',outline||'尚未填写').join('\n')
   let a=0,b=len
   if(mode==='current'){

@@ -11,7 +11,7 @@ function split(){
   pause()
   const {obj:c,row}=sel,arr=rowClips(row),d=frame-c.start
   if(locked(row))return msg('轨道已锁定')
-  if(d<=0||d>=c.len)return msg('先点片段内部的切分位置')
+  if(frame===0||d<=0||d>=c.len)return msg('先点片段内部的切分位置')
   const a=part(c,0,d),b=part(c,d,c.len)
   if(row===-1){
     const chars=Array.from(c.text),k=Number(prompt('前半句保留几个字？共 '+chars.length+' 字',Math.max(1,Math.round(chars.length*d/c.len))))
@@ -52,7 +52,7 @@ function del(mode){
     if(mode)return
     remember();delete P.shots[sel.j].fx;sel=null;return rebuild()
   }
-  const row=sel?.row??-2,c=sel?.obj??shot(),a=c.start,b=sel?stop(c):end(index)
+  const row=sel?.row??-2,c=sel?.obj??shot(),a=Math.max(0,c.start),b=sel?stop(c):end(index)
   if(row===-2?P.lockV:locked(row))return msg('轨道已锁定')
   const rows=[row]
   if(mode===2){
@@ -126,7 +126,11 @@ function inspectItem(){
   else root.append(el('h4','',byID(c.id).name))
   const grid=el('div','grid');root.append(grid)
   function move(n,r=row){if(!moveItem(c,row,r,n)){msg('目标重叠、轨道锁定或超出素材边界');panel()}}
-  num(grid,'时间轴起点 · 秒',seconds(c.start),v=>move(adjust(c,'',ff(v)-c.start)))
+  num(grid,'时间轴起点 · 秒',seconds(c.start),v=>move(adjust(c,'',ff(v)-c.start)),-7200)
+  if(c.start<0){
+    root.append(el('p','desc','零点前隐藏 '+(-c.start)+' 帧。向右拖动可恢复。'))
+    add(btn('起点对齐 00:00',()=>move(adjust(c,'',-c.start))))
+  }
   num(grid,'长度 · 秒',seconds(c.len),v=>move(adjust(c,'right',ff(v)-c.len)))
   if(row>=0){
     num(grid,'原曲入点 · 秒',seconds(c.src),v=>{if(ff(v)+c.len<=byID(c.id).frames)edit(()=>c.src=ff(v));else{panel();msg('片段超出原曲，请先缩短长度')}})
@@ -167,7 +171,7 @@ function tap(){
   if(groupActive())return msg('请先按 Esc 取消选区')
   if(P.lockT)return msg('词句轨已锁定')
   let prev=P.lines.at(-1)
-  if(prev&&prev.start>=frame)return msg('新句起点需要在上一句之后')
+  if(prev&&(frame===0||prev.start>=frame))return msg('新句起点需要在上一句之后')
   remember();if(prev)prev.len=frame-prev.start
   P.lines.push({text:P.queue.shift(),start:frame,len:P.len-frame})
   if(P.tapCuts&&!P.lockV){cutAt(frame);index=at(frame);list()}
@@ -257,25 +261,52 @@ async function openFile(file){
   finally{busy=false;dlg.oncancel=null;closeDlg()}
 }
 function durationDialog(){
-  dialog('工程时长','<label>总时长（秒）<input type="number" min="0.04" max="7200" id="dur"></label><p>缩短会裁掉所有轨道在新片尾之后的内容。延长会补空白镜。可撤销。</p>',[
-    btn('到播放头（含当前帧）',()=>$('dur').value=seconds(frame+1)),
-    btn('到音频末尾',()=>{
-      const last=Math.max(...P.tracks.map(t=>t.clips.length?stop(t.clips.at(-1)):0))
-      if(last)$('dur').value=seconds(last)
-      else $('warn').textContent='尚未添加音频'
-    }),btn('应用',()=>{
-      const n=ff($('dur').value)
-      if(!n||n<1||n>7200*f)return $('warn').textContent='时长范围为一帧到两小时'
+  const content=contentEnd(P),music=audioEnd(P)
+  function set(n){
+    $('warn').textContent=''
+    $('dur').value=seconds(n)
+    preview()
+  }
+  function read(){
+    const raw=String($('dur').value).trim()
+    if(/^\d+(\.\d+)?$/.test(raw))return ff(raw)
+    const match=raw.match(/^(\d+):([0-5]?\d)(?::(\d{1,2}))?$/)
+    if(match&&+(match[3]||0)<f)return (+match[1]*60 + +match[2])*f + +(match[3]||0)
+    return NaN
+  }
+  function preview(){
+    const n=read()
+    $('durPreview').textContent=!(n>=1&&n<=7200*f)?'请输入秒数或 分:秒:帧（24 fps）':
+      '新片尾 '+fmt(n)+' · '+n+' 帧　'+(n<content?'会裁切内容，请核对':n<P.len?'只去掉空白':n>P.len?'补空白镜':'当前时长')
+  }
+  dialog('工程总时长','<p>当前 '+fmt(P.len)+'　内容末尾 '+(content?fmt(content):'暂无')+'　音频末尾 '+(music?fmt(music):'暂无')+'</p><label>总时长（秒或 分:秒:帧）<input id="dur" autocomplete="off"></label><p id="durPreview" class="mint"></p><div id="durQuick" class="actions"></div><p>保留分镜、词句、音轨和命名段落。手动缩短至内容中间需要确认。可用 Ctrl+Z 撤销。</p>',[
+    btn('应用',()=>{
+      const n=read()
+      if(!(n>=1&&n<=7200*f))return $('warn').textContent='请输入 1 帧到 2 小时之间的时长，帧数为 00–23'
       if(n===P.len)return closeDlg()
-      const shorter=n<P.len
-      if(P.lockV||(shorter&&(P.lockT||P.tracks.some(t=>t.lock))))return $('warn').textContent='请先解锁相关轨道'
-      if(shorter&&!confirm('裁掉 '+fmt(n)+' 及其后的所有内容？'))return
+      if(n<P.len){
+        const affected=(P.lockV&&P.shots.some((s,i)=>(!s.gap||s.fx)&&end(i)>n))||
+          (P.lockT&&P.lines.some(c=>stop(c)>n))||P.tracks.some(t=>t.lock&&t.clips.some(c=>stop(c)>n))
+        if(affected)return $('warn').textContent='片尾有锁定的内容，请先解锁对应轨道'
+        if(n<content&&!confirm('裁掉 '+fmt(n)+' 及其后的内容，包括超出范围的段落标记？可撤销。'))return
+      }
       remember()
-      if(shorter)syncRange(P,n,P.len,[-2,-1,...P.tracks.map((_,i)=>i)])
-      else extend(P,n)
+      if(n<P.len){
+        syncRange(P,n,P.len,[-2,-1,...P.tracks.map((_,i)=>i)])
+        if(Array.isArray(P.sections))P.sections=P.sections.filter(s=>s&&s.a<n).map(s=>({...s,b:Math.min(n,s.b)}))
+        if(localMode&&readMarks?.b>n)readMarks=null
+      }else extend(P,n)
+      delete P.autoTailFrom
       sel=null;closeDlg();rebuild()
     },'accent')])
-  $('dur').value=seconds(P.len)
+  const trim=btn('去掉片尾空白',()=>set(content),'on')
+  trim.disabled=!content||content>=P.len
+  const audio=btn('到音频末尾',()=>set(music))
+  audio.disabled=!music
+  $('durQuick').append(trim,btn('到播放头（含当前帧）',()=>set(frame+1)),audio)
+  $('dur').oninput=preview
+  $('dur').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('buttons').lastElementChild.click()}}
+  set(P.len)
 }
 function createProject(){
   dialog('新建分镜','<label>工程名<input id="newTitle" value="未命名"></label><label>时长（秒）<input id="length" type="number" value="30" min="0.04" max="7200"></label><p>也可以直接拖入音乐，选择「用选段新建工程」。</p>',[
@@ -288,7 +319,7 @@ function createProject(){
     },'accent')])
 }
 function guide(){
-  dialog('潮汐 · 粗剪速查','<b>本地版 · 项目与讨论</b><p>使用本地启动器时，工程自动保存到 Projects。Ctrl+S 另存完整 .tide。I / O 标记讨论区间，点「区间」可命名。点「导演讨论」复制只读链接。</p><b>外滑 · Y</b><p>在音频或用于预演的视频上左拖取更晚的部分，右拖取更早的部分。保持时间轴位置、时长和切点。左右键微调一帧，Shift 微调五帧。片段占满素材时请先裁短。</p><b>前向 A / 后向 Shift+A</b><p>点片段，选它及同方向未锁定轨道上的内容。跨过起点或终点的长段不动。按住 Shift 点击只选本轨。拖动高亮片段，或在右侧输入移动帧数。V 回普通选择，Esc 清除。拖动中 Esc 可取消本次移动。</p><b>开始</b><p>拖入音乐，用选段新建工程，或加入现有音轨。空格播放，左右键逐帧，按住 Shift 每次一秒。时间码为分、秒、帧。</p><b>分镜与过渡</b><p>点画面轨，按 S 新开一镜，拖切点调时长。点左侧镜头，分别填写草稿、提示词并放入静帧和动态。视频静音，超长部分裁掉，不足补末帧。选前镜添加过渡，点橙色块编辑。</p><b>词句</b><p>导入 LRC，或把每行一句的文本粘贴进去。按空格播放，每到句首按 T。最后一句默认持续到片尾。点词句中间按 S，指定前半句字数。</p><b>音频</b><p>点片段后用时间尺定位，S 切开。可拖动、跨轨、拖两端裁切。Ctrl+C / V 复制粘贴。淡化中的片段切开后转为音量关键帧。点击轨道名设置整轨音量。</p><b>删除与备份</b><p>Delete 留空，Shift+Delete 仅当前轨前移。联动删除包含当前轨及勾选的未锁定轨。Ctrl+Z 撤销，Ctrl+Shift+Z 重做。Ctrl+S 保存包含原素材的工程副本，退出前请确认已下载。</p>')
+  dialog('潮汐 · 粗剪速查','<b>本地版 · 项目与讨论</b><p>使用本地启动器时，工程自动保存到 Projects。Ctrl+S 另存完整 .tide。I / O 标记讨论区间，点「区间」可命名。点「导演讨论」复制只读链接。</p><b>时间轴</b><p>点预览区「总时长」可去掉片尾空白。Alt + 滚轮以指针为中心缩放，Ctrl + 滚轮横移。按 N 开关吸附，拖动时按 Shift 暂停吸附。音频和词句可拖过零点，向右拖可找回隐藏内容。过零的分镜组从零点裁入。</p><b>外滑 · Y</b><p>在音频或用于预演的视频上左拖取更晚的部分，右拖取更早的部分。保持时间轴位置、时长和切点。左右键微调一帧，Shift 微调五帧。片段占满素材时请先裁短。</p><b>前向 A / 后向 Shift+A</b><p>点片段，选它及同方向未锁定轨道上的内容。跨过起点或终点的长段不动。按住 Shift 点击只选本轨。拖动高亮片段，或在右侧输入移动帧数。V 回普通选择，Esc 清除。拖动中 Esc 可取消本次移动。</p><b>开始</b><p>拖入音乐，用选段新建工程，或加入现有音轨。空格播放，左右键逐帧，按住 Shift 每次一秒。时间码为分、秒、帧。</p><b>分镜与过渡</b><p>点画面轨，按 S 新开一镜，拖切点调时长。点左侧镜头，分别填写草稿、提示词并放入静帧和动态。视频静音，超长部分裁掉，不足补末帧。选前镜添加过渡，点橙色块编辑。</p><b>词句</b><p>导入 LRC，或把每行一句的文本粘贴进去。按空格播放，每到句首按 T。最后一句默认持续到片尾。点词句中间按 S，指定前半句字数。</p><b>音频</b><p>点片段后用时间尺定位，S 切开。可拖动、跨轨、拖两端裁切。Ctrl+C / V 复制粘贴。淡化中的片段切开后转为音量关键帧。点击轨道名设置整轨音量。</p><b>删除与备份</b><p>Delete 留空，Shift+Delete 仅当前轨前移。联动删除包含当前轨及勾选的未锁定轨。Ctrl+Z 撤销，Ctrl+Shift+Z 重做。Ctrl+S 保存包含原素材的工程副本，退出前请确认已下载。</p>')
 }
 let pickRow=0
 function pickMedia(k){
@@ -312,7 +343,7 @@ for(const [id,fn] of Object.entries({
     $('scroll').scrollTop=$('scroll').scrollHeight
   },
   split,merge,effect:()=>addFX(),del:()=>del(0),ripple:()=>del(1),syncDel:()=>del(2),
-  undo:()=>back(),redo:()=>back(true),fit:()=>{$('zoom').value=0;timeline()},tap,
+  undo:()=>back(),redo:()=>back(true),fit:()=>{$('zoom').value=0;$('scroll').scrollLeft=0;timeline()},tap,
   finishTap:()=>{if(confirm('丢弃尚未打点的词句？已打点的内容会保留。')){pause();remember();P.queue=[];timeline()}}
 }))click(id,fn)
 function jump(d){sel=null;go(P.shots[lim(index+d,0,P.shots.length-1)].start);panel();timeline()}
@@ -343,16 +374,18 @@ document.ondrop=async e=>{
   if(/\.tide$/i.test(a.name))return openFile(a)
   if(/\.(lrc|txt)$/i.test(a.name))return lyricDialog(await a.text())
   const row=e.target.closest('[data-row]'),n=e.target.closest('[data-i]')
-  if(a.type.startsWith('audio/')||/\.(mp3|wav|m4a|ogg|flac)$/i.test(a.name))return importSound(a,row?+row.dataset.row:0,row?pos(e):frame)
+  if(a.type.startsWith('audio/')||/\.(mp3|wav|m4a|ogg|flac)$/i.test(a.name))return importSound(a,row?+row.dataset.row:0,row?snapDrop(pos(e),e):frame)
   put(fs,n?+n.dataset.i:index)
 }
 document.onkeydown=e=>{
+  if(e.key==='Escape'&&drag?.c&&!drag.op){e.preventDefault();drag=null;panel();timeline();return}
   if(e.key==='Escape'&&drag?.op){e.preventDefault();finishToolDrag(true);return}
   if(e.isComposing||busy||drag||$('dlg').open)return
   const mod=e.ctrlKey||e.metaKey,k=e.key.toLowerCase()
   if(mod&&k==='s'){e.preventDefault();save();return}
   if(e.target.matches('textarea,input:not([type=range]):not([type=checkbox]),select'))return
   if(localMode&&!mod&&!e.altKey&&['i','o'].includes(k)){e.preventDefault();markPoint(k);return}
+  if(!mod&&!e.altKey&&k==='n'){e.preventDefault();if(!e.repeat)toggleSnap();return}
   if(toolKeys(e,k,mod))return
   const cmd=mod?{z:()=>back(e.shiftKey),y:()=>back(true),c:copyPart,v:()=>pastePart()}[k]:
     {' ':start,s:split,t:tap,delete:()=>del(e.shiftKey?1:0),arrowleft:()=>go(frame-(e.shiftKey?f:1)),arrowright:()=>go(frame+(e.shiftKey?f:1)),home:()=>go(0),end:()=>go(P.len-1),escape:()=>choose(null)}[k]
@@ -381,6 +414,7 @@ function swapSound(dir){
   const {obj:c,row}=sel,arr=rowClips(row),other=arr[arr.indexOf(c)+dir]
   if(!other||locked(row))return msg('此方向没有可交换的相邻片段')
   const [a,b]=dir<0?[other,c]:[c,other],gap=b.start-stop(a)
+  if(a.start+b.len<=0)return msg('交换后片段完全位于零点前，请先右移')
   remember();b.start=a.start;a.start=stop(b)+gap
   ordered(arr);frame=c.start;rebuild()
 }

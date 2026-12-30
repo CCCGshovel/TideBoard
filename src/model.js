@@ -67,7 +67,7 @@ function removeTime(clips,a,b){
     if(stop(c)<=a)out.push(c)
     else if(c.start>=b)out.push({...c,start:c.start-(b-a)})
     else{
-      if(c.start<a)out.push(part(c,0,a-c.start))
+      if(a>0&&c.start<a)out.push(part(c,0,a-c.start))
       if(stop(c)>b)out.push({...part(c,b-c.start,c.len),start:a})
     }
   }
@@ -83,14 +83,38 @@ function rippleStory(p,a,b){
       out.push({...s,start:Math.max(a,s.start-b+a),offset:(s.offset||0)+shift/f,fx:shift?undefined:s.fx})
     }
   })
+  if(p.autoTailFrom)p.autoTailFrom=Math.max(1,p.autoTailFrom-Math.max(0,Math.min(b,p.autoTailFrom)-a))
   p.len=Math.max(1,p.len-(b-a))
   p.shots=out.length?out:[blank(0,'01')]
   delete p.shots[0].fx
 }
 function extend(p,to){
   if(to<=p.len)return
+  p.autoTailFrom??=p.len
   if(!p.shots.at(-1).gap)p.shots.push({...blank(p.len,'—'),gap:true})
   p.len=to
+}
+// Only the portion from frame zero onwards plays. Retain the uncut clip for re-positioning.
+function visibleClip(c){return c.start<0?part(c,-c.start,c.len):c}
+function audioEnd(p){return Math.max(0,...p.tracks.map(t=>t.clips.length?stop(t.clips.at(-1)):0))}
+function contentEnd(p){
+  let n=Math.max(audioEnd(p),p.lines.length?stop(p.lines.at(-1)):0)
+  for(let i=p.shots.length-1;i>=0;i--){
+    const c=p.shots[i]
+    if(!c.gap||c.fx||c.image||c.video){n=Math.max(n,p.shots[i+1]?.start??p.len);break}
+  }
+  for(const s of Array.isArray(p.sections)?p.sections:[])if(Number.isInteger(s?.b)&&s.b<=p.len)n=Math.max(n,s.b)
+  return n
+}
+function trimEmptyTail(p,n){
+  p.shots=p.shots.filter(s=>s.start<n)
+  p.len=n
+}
+function settleTail(p){
+  if(!p.autoTailFrom)return
+  const n=Math.max(p.autoTailFrom,contentEnd(p))
+  if(n<p.len)trimEmptyTail(p,n)
+  if(p.len<=p.autoTailFrom)delete p.autoTailFrom
 }
 function parseLyrics(text){
   const timed=[],plain=[]
@@ -112,7 +136,8 @@ function parseLyrics(text){
 // Map an LRC on the original song to the cut, repeated and reordered clips of one track.
 function timeLyrics(timed,len,clips){
   let lines=[]
-  for(const c of clips||[{start:0,src:0,len}]){
+  for(const source of clips||[{start:0,src:0,len}]){
+    const c=visibleClip(source)
     timed.forEach((l,i)=>{
       const a=Math.max(l.start,c.src),b=Math.min(timed[i+1]?.start??Infinity,c.src+c.len)
       if(l.text&&a<b)lines.push({start:c.start+a-c.src,len:b-a,text:l.text})
@@ -128,6 +153,7 @@ function fxRange(p,i){
 function validate(p){
   const ok=b=>{if(!b)throw Error('工程时间或素材数据无效')}
   const int=t=>Number.isSafeInteger(t)&&t>=0
+  ok(p.autoTailFrom===undefined||(int(p.autoTailFrom)&&p.autoTailFrom>0&&p.autoTailFrom<=p.len))
   ok(typeof p.title==='string'&&int(p.len)&&p.len>0&&p.len<=7200*f&&p.shots[0].start===0)
   ok(Array.isArray(p.tracks)&&p.tracks.length&&Array.isArray(p.lines)&&Array.isArray(p.queue))
   p.shots.forEach((s,i)=>{
@@ -138,9 +164,9 @@ function validate(p){
   for(const row of [...p.tracks,{clips:p.lines}]){
     ok(Array.isArray(row.clips))
     if(row.clips!==p.lines)ok(Number.isFinite(row.gain))
-    let prev=0
+    let prev=-7200*f
     for(const c of row.clips){
-      ok(int(c.start)&&c.start>=prev&&int(c.len)&&c.len&&stop(c)<=p.len)
+      ok(Number.isSafeInteger(c.start)&&c.start>=prev&&int(c.len)&&c.len&&stop(c)>0&&stop(c)<=p.len)
       if(row.clips!==p.lines)ok(c.id&&int(c.src)&&Number.isFinite(c.gain)&&int(c.fi)&&int(c.fo)&&c.fi+c.fo<=c.len&&Array.isArray(c.keys)&&c.keys.every(([x,y])=>int(x)&&x<=c.len&&Number.isFinite(y)&&y>=0))
       else ok(typeof c.text==='string'&&!c.id)
       prev=stop(c)

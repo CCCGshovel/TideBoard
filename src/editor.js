@@ -1,7 +1,7 @@
 'use strict';
 const localMode=typeof location!=='undefined'&&location.hostname==='127.0.0.1'&&location.pathname==='/'
 if(!Element.prototype.replaceChildren)Element.prototype.replaceChildren=function(...a){this.textContent='';this.append(...a)};
-const $=id=>document.getElementById(id), el=(tag,cls,t)=>{let n=document.createElement(tag);n.className=cls||'';if(t!=null)n.textContent=t;return n}, click=(id,fn)=>$(id).onclick=fn, f=24, pad=n=>String(n).padStart(2,'0'),fmt=x=>{x=Math.max(0,Math.floor(x));return pad(Math.floor(x/1440))+':'+pad(Math.floor(x/24)%60)+':'+pad(x%24)},sec=t=>Math.round(t*100)/100,lim=(x,a,b)=>Math.max(a,Math.min(b,x));
+const $=id=>document.getElementById(id), el=(tag,cls,t)=>{let n=document.createElement(tag);n.className=cls||'';if(t!=null)n.textContent=t;return n}, click=(id,fn)=>$(id).onclick=fn, f=24, pad=n=>String(n).padStart(2,'0'),fmt=x=>{if(x<0)return "−"+fmt(-x);x=Math.floor(x);return pad(Math.floor(x/1440))+':'+pad(Math.floor(x/24)%60)+':'+pad(x%24)},sec=t=>Math.round(t*100)/100,lim=(x,a,b)=>Math.max(a,Math.min(b,x));
 const fields=[['scene','我脑海中的画面','谁在哪里，发生了什么？',3],['why','想让观众感受到什么','这一镜为什么要留？',2],['must','★ 必须保留','最重要的一个细节',2],['acting','人物当下','她知道什么？还不知道什么？',2],['motion','动作与表演','起始 → 变化 → 停顿',2],['frame','静帧与构图','首帧、景别、人物位置与视线',2],['edit','特效备注与前后衔接','在哪一拍切？哪些留给 AE？',2],['ref','参考图与用途','哪张图借构图、哪张借人设？',2],['free','留给 Agent','可发挥的部分，想比较的方案',2]];
 for(let [i,[k,name,ph,rows]] of fields.entries()){let label=el('label','',name),t=el(rows?'textarea':'input');if(rows)t.rows=rows;t.dataset.k=k;t.placeholder=ph;t.id='field'+i;label.htmlFor=t.id;$(i<3?'basic':'extra').append(label,t)}
 let P,frame=0,index=0,stage='draft',sel=null,playing=false,loop=false,dirty=false,px=1,toastID,uid=0,drag=null,clipboard=null,busy=false
@@ -42,6 +42,7 @@ function reset(p,t=0,txt='新工程',record=null,source='new'){
   loop=false;$('loop').classList.remove('on');$('zoom').value=0;$('scroll').scrollTop=0;setStatus(txt);rebuild();if(localMode&&replace)resetLocal(source,record)
 }
 function rebuild(){
+  settleTail(P)
   frame=lim(frame,0,P.len-1);index=at(frame)
   collect();historyBtns();$('project').value=P.title;list();timeline();panel();sync(true);follow()
 }

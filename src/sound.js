@@ -121,6 +121,7 @@ function crossfade(c,row){
   if(!next||t.lock)return msg('请先在同一轨道上放好后一段')
   const n=ff(prompt('交叉淡化秒数（后一段移至新轨，与当前段尾部重叠。其余片段位置不变）','0.5'))
   if(!(n>=1&&n<=Math.min(c.len-c.fi,next.len-next.fo)))return msg('时长无效或与已有淡化冲突')
+  if(stop(next)<=n)return msg('交叉淡化会使片段完全移出工程')
   remember();t.clips.splice(t.clips.indexOf(next),1)
   c.fo=n;next.fi=n;next.start=stop(c)-n
   P.tracks.push({...t,name:'交叉淡化',clips:[next]});frame=next.start;rebuild()

@@ -100,3 +100,11 @@ body:not(.local) .localOnly{display:none}
 #localInfo{font-size:12px}
 .local #reviewCopy{font-size:12px}
 @media(max-width:1300px){.local #project{width:11vw}.local header{gap:5px;padding:0 8px}.local header button{font-size:12px;padding:5px 7px}.local .tools{gap:4px;padding-inline:8px}.local .tools button{padding-inline:5px}.local .tools .rule{display:none}}
+#snapGuide{position:absolute;top:0;bottom:0;width:2px;z-index:12;background:#97f9df;box-shadow:0 0 6px #51d2b2;pointer-events:none}
+#snapGuide:before{content:'';position:absolute;top:1px;left:-3px;width:8px;height:8px;transform:rotate(45deg);background:#97f9df}
+#strip .beforeZero{border-left:3px dashed #ffcc83;border-radius:0 5px 5px 0}
+#strip .beforeZero span:before{content:'◀ ';color:#ffcc83}
+#duration{white-space:nowrap}
+#durPreview{font-variant-numeric:tabular-nums}
+.tools{overflow-x:auto;scrollbar-width:thin}
+.tools #zoom{min-width:58px}

@@ -178,6 +178,22 @@ async function test(){
   await restarted.run('restoreProject(localProject.id,"local-open")')
   assert.equal(restarted.run('P.tracks[0].clips[0].len'),96)
   assert.equal(restarted.run('files.size'),11)
+  // The project retains pre-roll, while the director only sees playable time and source in-points.
+  restarted.run("remember();P.tracks[0].clips[0].start=-24;P.lines=[{text:'跨零',start:-5,len:12}];go(0);rebuild();validate(P)")
+  await restarted.run("synchronize()")
+  await restarted.run('restoreProject(localProject.id,"local-open")')
+  assert.equal(restarted.run('P.tracks[0].clips[0].start'),-24)
+  await restarted.run('synchronize()')
+  restarted.nodes.mcpFormat={selectedIndex:0}
+  await restarted.run('startDiscussion(true)')
+  await restarted.run('showMcpConfig()')
+  a.nodes.mcpText.value=restarted.nodes.mcpText.value
+  const zero=await stdio('get_current_shot')
+  assert.equal(zero.appVersion,'0.3.3')
+  assert.deepEqual(zero.tracks[0].clips[0],{a:0,b:72,src:24,fi:0,fo:0})
+  assert.deepEqual(zero.lines[0],{a:0,b:7,text:'跨零'})
+  await restarted.run('stopDiscussion()')
+  console.log('OK — pre-roll persistence and zero-based MCP timeline')
   const big=restarted.run(`P.shots=Array.from({length:33},(_,i)=>({...blank(i*12,String(i)),scene:'DRAFTLONG'}));directText(discussionSnapshot(localProject),'story')`)
   assert(big.includes('长片概览')&&!big.includes('DRAFTLONG'))
   assert(restarted.run("directText(discussionSnapshot(localProject),'current')").includes('DRAFTLONG'))

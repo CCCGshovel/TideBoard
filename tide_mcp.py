@@ -9,7 +9,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-VERSION = '0.3.2'
+VERSION = '0.3.3'
 PROTOCOLS = ('2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05')
 TOOLS = {
     'get_current_shot': '读取最近同步的播放头、当前及前后各一镜的导演草稿、词句和音轨时间。',
@@ -120,7 +120,7 @@ def call(port, params):
     try:
         d = context(get_snapshot(port, name), name, args)
         note = '本机最近同步的已保存快照，可能不含正在编辑的内容。帧区间 [a,b)，镜序从 1 开始。仅文本和时间，无原始音画。'
-        if d['ageSeconds'] > 8:
+        if d['ageSeconds'] > 12:
             note += ' 同步延迟，请核对时间。'
         return result(note + '\n' + json.dumps(d, ensure_ascii=False, separators=(',', ':')))
     except Unavailable as exc:

@@ -21,13 +21,13 @@ function discussionText(near=false){
     }
   }
   const lines=P.lines.filter(overlaps)
-  if(lines.length)out.push('\n词句（完整时间范围，可跨镜）',...lines.map(c=>mark(c)+range(c.start,stop(c))+' '+clean(c.text)))
+  if(lines.length)out.push('\n词句（完整时间范围，可跨镜）',...lines.map(c=>mark(c)+range(Math.max(0,c.start),stop(c))+' '+clean(c.text)))
   const anySolo=P.tracks.some(t=>t.solo)
   P.tracks.forEach((t,i)=>{
     const clips=t.clips.filter(overlaps)
     if(!clips.length)return
     out.push('\nA'+(i+1)+(t.mute||anySolo&&!t.solo?' 静音':t.solo?' 独奏':' 启用'))
-    for(const c of clips)out.push(mark(c)+range(c.start,stop(c))+' 原音频 ['+c.src+','+(c.src+c.len)+') 帧'+(c.fi?' 淡入 '+c.fi+' 帧':'')+(c.fo?' 淡出 '+c.fo+' 帧':''))
+    for(const original of clips){const c=visibleClip(original);out.push(mark(original)+range(c.start,stop(c))+' 原音频 ['+c.src+','+(c.src+c.len)+') 帧'+(c.fi?' 淡入 '+c.fi+' 帧':'')+(c.fo?' 淡出 '+c.fo+' 帧':''))}
   })
   return out.join('\n')
 }

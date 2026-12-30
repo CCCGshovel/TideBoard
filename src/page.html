@@ -1,13 +1,13 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>潮汐 · 音乐分镜台 0.3.2 · 本地版</title>
+<title>潮汐 · 音乐分镜台 0.3.3 · 本地版</title>
 <style>/*STYLE*/</style></head><body>
-<header><div class="logo"><svg width="29" height="26" viewBox="0 0 32 26" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M2 11v4m6-9v14m6-18v22m6-17v12m6-9v6"/></svg>潮汐 <small>0.3.2</small></div><div class="rule"></div><input id="project" aria-label="项目名" title="点击修改项目名"><small id="state"></small><div class="grow"></div><button id="outline" class="localOnly">项目大纲</button><div class="review"><button id="reviewStatus" title="查看只读工具与测试说明">检测中</button><button id="reviewCopy" title="复制全片时间轴、草稿及词句">复制分镜</button></div><button id="help" class="clear">使用指南</button><button id="fresh" class="clear">新建</button><button id="open">打开工程</button><button id="save">保存工程</button><button class="accent" id="export">导出分镜稿 ↓</button></header>
+<header><div class="logo"><svg width="29" height="26" viewBox="0 0 32 26" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M2 11v4m6-9v14m6-18v22m6-17v12m6-9v6"/></svg>潮汐 <small>0.3.3</small></div><div class="rule"></div><input id="project" aria-label="项目名" title="点击修改项目名"><small id="state"></small><div class="grow"></div><button id="outline" class="localOnly">项目大纲</button><div class="review"><button id="reviewStatus" title="查看只读工具与测试说明">检测中</button><button id="reviewCopy" title="复制全片时间轴、草稿及词句">复制分镜</button></div><button id="help" class="clear">使用指南</button><button id="fresh" class="clear">新建</button><button id="open">打开工程</button><button id="save">保存工程</button><button class="accent" id="export">导出分镜稿 ↓</button></header>
 <main>
 <aside class="left"><div class="head"><b>分镜</b><small id="count"></small><div class="grow"></div><button id="bulk" title="从当前镜头起，按文件名排序依次填入">批量填入</button></div><div class="scroll" id="list"></div></aside>
 <section class="viewer">
 <div class="head"><b>预览</b><span class="muted ell grow" id="now"></span><button id="words" class="on">词句</button><button id="safe">2.35 安全框</button></div>
 <div class="framebox"><div id="screen"><div id="cue"></div></div></div>
-<div class="transport"><time class="mint" id="time"></time><div class="grow"></div><button class="clear" id="prev" title="上一镜">❮</button><button class="accent" id="play" title="空格播放或暂停">▶</button><button class="clear" id="next" title="下一镜">❯</button><button id="loop" title="循环当前镜头">↻ 单镜</button><div class="grow"></div><button class="clear" id="duration" title="修改工程时长"><time class="muted" id="total"></time> ✎</button></div>
+<div class="transport"><time class="mint" id="time"></time><div class="grow"></div><button class="clear" id="prev" title="上一镜">❮</button><button class="accent" id="play" title="空格播放或暂停">▶</button><button class="clear" id="next" title="下一镜">❯</button><button id="loop" title="循环当前镜头">↻ 单镜</button><div class="grow"></div><button class="clear" id="duration" title="设置总时长或去掉片尾空白">总时长 <time class="muted" id="total"></time> ✎</button></div>
 </section>
 <aside class="right">
   <div class="head"><b id="panel">导演草稿</b><small class="mono mint grow" id="range"></small><button id="return" hidden>回到分镜</button></div>
@@ -30,13 +30,13 @@
   <div class="scroll" id="inspector" hidden></div>
 </aside></main>
 <section class="timeline">
-<div class="tools">
+<div class="tools" id="timelineTools">
   <button id="music" class="on">＋ 音频</button><button id="lyrics">导入词句</button><button id="track">＋ 音轨</button>
   <i class="rule"></i>
   <button id="marks" class="localOnly">区间 I/O</button><button id="split" title="切分选中音频、词句或当前画面">切分 S</button><button id="merge">并入前镜</button><button id="effect">＋ 过渡</button>
   <button id="del" title="保留时间空隙">删除</button><button id="ripple" title="仅对当前轨道生效">单轨波纹</button><button id="syncDel" title="按左侧勾选的轨道联动">联动删除</button>
   <button id="undo">↶ 撤销</button><button id="redo" title="重做 Ctrl+Shift+Z">↷</button>
-  <div class="grow"></div><input aria-label="时间轴缩放" id="zoom" type="range" min="0" max="100" value="0"><button id="fit">适配</button>
+  <div class="grow"></div><button id="snap" class="on" aria-pressed="true" title="吸附到片段边界、播放头和零点 · N 开关 · 拖动时按 Shift 暂停">吸附 N</button><input title="Alt + 滚轮缩放 · Ctrl + 滚轮横移" aria-label="时间轴缩放" id="zoom" type="range" min="0" max="100" value="0"><button id="fit">适配</button>
 </div>
 <div id="tapBar" class="row" hidden><b class="mint">听歌打点</b><span class="grow ell" id="coming"></span><button id="tap">标下一句 T</button><button id="finishTap">结束打点</button></div>
 <div class="tracks">
