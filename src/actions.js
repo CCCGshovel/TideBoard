@@ -91,7 +91,7 @@ function inspectItem(){
   const edit=fn=>{pause();remember();fn();rebuild()}
   const textField=(k,ph,n=3)=>{
     const x=el('textarea');x.placeholder=ph;x.rows=n;x.value=c[k]||'';root.append(x)
-    let started=false;x.onfocus=pause;x.oninput=()=>{if(!started){remember();started=true}c[k]=x.value;timeline();sync(true)}
+    let started=false;x.onfocus=pause;x.oninput=()=>{if(!started){remember();started=true}else if(localMode)touch();c[k]=x.value;timeline();sync(true)}
     x.onblur=()=>{started=false}
   }
   const add=(...b)=>buttons(root).append(...b)
@@ -221,7 +221,7 @@ function save(){
   pause()
   try{
     const blob=serialize()
-    download(blob,'.tide');dirty=false;setStatus('已请求下载')
+    download(blob,'.tide');if(!localMode)setStatus('请确认下载')
     msg('请确认工程已下载 · '+(blob.size/1048576).toFixed(1)+' MB')
   }catch(e){msg('保存失败 · '+e.message)}
 }
@@ -252,7 +252,7 @@ async function openFile(file){
     validate(p)
     for(const id of used(p))if(byID(id).kind==='audio')await decode(byID(id))
     for(const t of p.tracks)for(const c of t.clips)if(c.src+c.len>byID(c.id).frames+1)throw Error()
-    reset(p,Number.isInteger(j.frame)?j.frame:0,j.v==='TIDE1'?'已迁移 · 请另存':'已打开')
+    reset(p,Number.isInteger(j.frame)?j.frame:0,j.v==='TIDE1'?'已迁移 · 请另存':'已打开',null,'tide-import')
   }catch(e){collect();msg('工程无法打开，请检查文件完整性和音频格式')}
   finally{busy=false;dlg.oncancel=null;closeDlg()}
 }
@@ -288,7 +288,7 @@ function createProject(){
     },'accent')])
 }
 function guide(){
-  dialog('潮汐 · 粗剪速查','<b>外滑 · Y</b><p>在音频或用于预演的视频上左拖取更晚的部分，右拖取更早的部分。保持时间轴位置、时长和切点。左右键微调一帧，Shift 微调五帧。片段占满素材时请先裁短。</p><b>前向 A / 后向 Shift+A</b><p>点片段，选它及同方向未锁定轨道上的内容。跨过起点或终点的长段不动。按住 Shift 点击只选本轨。拖动高亮片段，或在右侧输入移动帧数。V 回普通选择，Esc 清除。拖动中 Esc 可取消本次移动。</p><b>开始</b><p>拖入音乐，用选段新建工程，或加入现有音轨。空格播放，左右键逐帧，按住 Shift 每次一秒。时间码为分、秒、帧。</p><b>分镜与过渡</b><p>点画面轨，按 S 新开一镜，拖切点调时长。点左侧镜头，分别填写草稿、提示词并放入静帧和动态。视频静音，超长部分裁掉，不足补末帧。选前镜添加过渡，点橙色块编辑。</p><b>词句</b><p>导入 LRC，或把每行一句的文本粘贴进去。按空格播放，每到句首按 T。最后一句默认持续到片尾。点词句中间按 S，指定前半句字数。</p><b>音频</b><p>点片段后用时间尺定位，S 切开。可拖动、跨轨、拖两端裁切。Ctrl+C / V 复制粘贴。淡化中的片段切开后转为音量关键帧。点击轨道名设置整轨音量。</p><b>删除与备份</b><p>Delete 留空，Shift+Delete 仅当前轨前移。联动删除包含当前轨及勾选的未锁定轨。Ctrl+Z 撤销，Ctrl+Shift+Z 重做。Ctrl+S 保存包含原素材的工程副本，退出前请确认已下载。</p>')
+  dialog('潮汐 · 粗剪速查','<b>本地版 · 项目与讨论</b><p>使用本地启动器时，工程自动保存到 Projects。Ctrl+S 另存完整 .tide。I / O 标记讨论区间，点「区间」可命名。点「导演讨论」复制只读链接。</p><b>外滑 · Y</b><p>在音频或用于预演的视频上左拖取更晚的部分，右拖取更早的部分。保持时间轴位置、时长和切点。左右键微调一帧，Shift 微调五帧。片段占满素材时请先裁短。</p><b>前向 A / 后向 Shift+A</b><p>点片段，选它及同方向未锁定轨道上的内容。跨过起点或终点的长段不动。按住 Shift 点击只选本轨。拖动高亮片段，或在右侧输入移动帧数。V 回普通选择，Esc 清除。拖动中 Esc 可取消本次移动。</p><b>开始</b><p>拖入音乐，用选段新建工程，或加入现有音轨。空格播放，左右键逐帧，按住 Shift 每次一秒。时间码为分、秒、帧。</p><b>分镜与过渡</b><p>点画面轨，按 S 新开一镜，拖切点调时长。点左侧镜头，分别填写草稿、提示词并放入静帧和动态。视频静音，超长部分裁掉，不足补末帧。选前镜添加过渡，点橙色块编辑。</p><b>词句</b><p>导入 LRC，或把每行一句的文本粘贴进去。按空格播放，每到句首按 T。最后一句默认持续到片尾。点词句中间按 S，指定前半句字数。</p><b>音频</b><p>点片段后用时间尺定位，S 切开。可拖动、跨轨、拖两端裁切。Ctrl+C / V 复制粘贴。淡化中的片段切开后转为音量关键帧。点击轨道名设置整轨音量。</p><b>删除与备份</b><p>Delete 留空，Shift+Delete 仅当前轨前移。联动删除包含当前轨及勾选的未锁定轨。Ctrl+Z 撤销，Ctrl+Shift+Z 重做。Ctrl+S 保存包含原素材的工程副本，退出前请确认已下载。</p>')
 }
 let pickRow=0
 function pickMedia(k){
@@ -320,7 +320,7 @@ for(const x of document.querySelectorAll('[data-k],#project')){
   let started=false
   x.onfocus=pause;x.onblur=()=>{started=false}
   x.oninput=()=>{
-    if(!started){remember();started=true}
+    if(!started){remember();started=true}else if(localMode)touch()
     if(x.id==='project'){P.title=x.value;return}
     const k=x.dataset.k,s=shot(),gap=s.gap
     if(gap){delete s.gap;s.num=nextNum();document.querySelector('[data-k="num"]').value=s.num}
@@ -352,6 +352,7 @@ document.onkeydown=e=>{
   const mod=e.ctrlKey||e.metaKey,k=e.key.toLowerCase()
   if(mod&&k==='s'){e.preventDefault();save();return}
   if(e.target.matches('textarea,input:not([type=range]):not([type=checkbox]),select'))return
+  if(localMode&&!mod&&!e.altKey&&['i','o'].includes(k)){e.preventDefault();markPoint(k);return}
   if(toolKeys(e,k,mod))return
   const cmd=mod?{z:()=>back(e.shiftKey),y:()=>back(true),c:copyPart,v:()=>pastePart()}[k]:
     {' ':start,s:split,t:tap,delete:()=>del(e.shiftKey?1:0),arrowleft:()=>go(frame-(e.shiftKey?f:1)),arrowright:()=>go(frame+(e.shiftKey?f:1)),home:()=>go(0),end:()=>go(P.len-1),escape:()=>choose(null)}[k]
@@ -372,7 +373,7 @@ add('10','节拍',24,'短镜头接入。','强调节拍。','切在动作上。'
 add('11','呼应',36,'再次出现同一件物品。','回收线索。','保留位置。','11');
 add('12–13','视频测试',120,'观察下方标线从左到右移动。','检验视频预览。','保留五秒。','vid');
 shots[6].frame='主体偏左。';shots[6].motion='先停顿，再回应。';shots[6].ref='对照上一镜的轴线。';
-reset(migrate({title:'潮汐 · 剪辑练习',shots,len:start},byID),0,'示例 · 无配乐')}
+reset(migrate({title:'潮汐 · 剪辑练习',shots,len:start},byID),0,'示例 · 无配乐',null,'demo')}
 demo()
 function download(blob,ext){let link=el('a'),url=URL.createObjectURL(blob);link.href=url;link.download=(P.title||'分镜').replace(/[\\/:*?"<>|]/g,'_')+ext;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
 function swapSound(dir){

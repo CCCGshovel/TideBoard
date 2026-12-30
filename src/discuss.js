@@ -93,7 +93,7 @@ async function copyReview(text){
   try{
     await navigator.clipboard.writeText(text)
     if($('dlg').open)closeDlg()
-    msg(text===reviewQuestion?'问题已复制，请粘贴到 ChatGPT':'已复制分镜与时间信息，可粘贴到任意对话')
+    msg(localMode&&text.includes('/review#')?'讨论链接已复制':text===reviewQuestion?'问题已复制，请粘贴到 ChatGPT':'已复制分镜与时间信息，可粘贴到任意对话')
   }catch{
     if(!$('dlg').open)reviewDialog(text)
     $('reviewText').value=text;$('reviewText').select()
@@ -102,7 +102,7 @@ async function copyReview(text){
 }
 click('reviewStatus',()=>reviewDialog())
 click('reviewCopy',()=>copyReview(discussionText()))
-registerDiscussion().catch(()=>{webState='接口不可用';webInfo='可复制分镜';paintDiscussion()})
+if(!localMode)registerDiscussion().catch(()=>{webState='接口不可用';webInfo='可复制分镜';paintDiscussion()})
 function resetReview(){
   webReceipt=''
   if(webState==='已注册 · 未读')webInfo='get_storyboard / get_current_shot · 等待实际调用'

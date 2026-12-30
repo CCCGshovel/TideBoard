@@ -1,0 +1,13 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>潮汐 · 导演讨论</title><style>
+*{box-sizing:border-box}body{margin:0;background:#10151b;color:#ebf0f6;font:16px/1.6 "Segoe UI","Microsoft YaHei",sans-serif}main{max-width:810px;margin:auto;padding:28px 5vw}header,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;padding-bottom:18px;border-bottom:1px solid #33404e}
+strong,#status,#receipt{color:#82e2c7}small,p,#meta{font-size:14px;color:#a7b8c7}h1{font-size:24px;margin:25px 0 5px}h2{font-size:18px}pre{font:15px/1.8 "Segoe UI","Microsoft YaHei",sans-serif;background:#19212b;padding:20px;white-space:pre-wrap;border-radius:9px;overflow-wrap:anywhere}button{background:#222d39;border:1px solid #3b4a5a;border-radius:6px;cursor:pointer;color:inherit;padding:7px 13px;font:inherit;font-size:14px}button:hover,.on{border-color:#66daba;color:#84edd2}#msg{color:#edbf8e}button:disabled{opacity:.5}#receipt{font:15px monospace}#meta,h1{overflow-wrap:anywhere}
+</style></head><body><main>
+<header><strong>潮汐　/　导演讨论</strong><span id="status">检测网站工具…</span></header>
+<h1 id="title">正在连接编辑页</h1><div id="meta"></div>
+<p>只读 · 在普通浏览器中剪辑。暂停后，让 ChatGPT 调用 get_current_shot，核对当前镜号和下方读取码。</p>
+<div class="row"><button id="ask">复制测试问题</button><span id="receipt">等待首次读取</span></div>
+<h2>讨论内容</h2>
+<div class="row"><button data-mode="current" class="on">当前及前后镜</button><button data-mode="range">标记区间</button><button data-mode="story">全片</button><button data-mode="outline">大纲</button><button id="copy">复制文本</button></div>
+<p id="msg"></p><pre id="preview"></pre>
+</main><!--JS--></body></html>

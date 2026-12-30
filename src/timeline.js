@@ -81,6 +81,7 @@ function timeline(){
   $('tapBar').hidden=!P.queue.length;$('coming').textContent='还有 '+P.queue.length+' 句　'+(P.queue[0]||'')
   $('hint').textContent=toolHint()
   r.scrollTop=oldY;r.scrollLeft=oldX;rail.scrollTop=r.scrollTop
+  if(localMode&&document.body.classList.contains('local'))paintRange()
 }
 $('scroll').onscroll=()=>$('rail').scrollTop=$('scroll').scrollTop
 $('rail').onwheel=e=>{e.preventDefault();$('scroll').scrollTop+=e.deltaY}

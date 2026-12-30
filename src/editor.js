@@ -1,4 +1,5 @@
 'use strict';
+const localMode=typeof location!=='undefined'&&location.hostname==='127.0.0.1'&&location.pathname==='/'
 if(!Element.prototype.replaceChildren)Element.prototype.replaceChildren=function(...a){this.textContent='';this.append(...a)};
 const $=id=>document.getElementById(id), el=(tag,cls,t)=>{let n=document.createElement(tag);n.className=cls||'';if(t!=null)n.textContent=t;return n}, click=(id,fn)=>$(id).onclick=fn, f=24, pad=n=>String(n).padStart(2,'0'),fmt=x=>{x=Math.max(0,Math.floor(x));return pad(Math.floor(x/1440))+':'+pad(Math.floor(x/24)%60)+':'+pad(x%24)},sec=t=>Math.round(t*100)/100,lim=(x,a,b)=>Math.max(a,Math.min(b,x));
 const fields=[['scene','我脑海中的画面','谁在哪里，发生了什么？',3],['why','想让观众感受到什么','这一镜为什么要留？',2],['must','★ 必须保留','最重要的一个细节',2],['acting','人物当下','她知道什么？还不知道什么？',2],['motion','动作与表演','起始 → 变化 → 停顿',2],['frame','静帧与构图','首帧、景别、人物位置与视线',2],['edit','特效备注与前后衔接','在哪一拍切？哪些留给 AE？',2],['ref','参考图与用途','哪张图借构图、哪张借人设？',2],['free','留给 Agent','可发挥的部分，想比较的方案',2]];
@@ -20,7 +21,7 @@ const mapStages={draft:'草稿',prompt:'提示词',image:'静帧',video:'动态'
 function msg(t){clearTimeout(toastID);$('toast').textContent=t;$('toast').hidden=false;toastID=setTimeout(()=>$('toast').hidden=true,3600)}
 function setStatus(t){$('state').textContent=t;$('state').style.color=dirty?'#ffbd92':''}
 function touch(){dirty=true;setStatus('● 未保存')}
-function confirmLeave(){return !dirty||confirm('放弃当前未保存的修改？')}
+function confirmLeave(){if(localMode&&writing){msg('正在保存，请稍后再试');return false}return !dirty||confirm('放弃当前未保存的修改？')}
 window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=''}}
 function snapshot(){return [clone(P),frame]}
 function historyBtns(){$('undo').disabled=!undo.length;$('redo').disabled=!redo.length}
@@ -35,9 +36,10 @@ function collect(){
   if(clipboard?.id)active.add(clipboard.id)
   for(const [k,v] of files)if(!active.has(k)){v.node?.pause?.();URL.revokeObjectURL(v.url);files.delete(k)}
 }
-function reset(p,t=0,txt='新工程'){
+function reset(p,t=0,txt='新工程',record=null,source='new'){
+  const replace=!!P
   pause();tool='select';paintTools();if(P)resetReview();P=p;frame=t;index=at(frame);dirty=false;sel=clipboard=null;stage='draft';undo.length=redo.length=0
-  loop=false;$('loop').classList.remove('on');$('zoom').value=0;$('scroll').scrollTop=0;setStatus(txt);rebuild()
+  loop=false;$('loop').classList.remove('on');$('zoom').value=0;$('scroll').scrollTop=0;setStatus(txt);rebuild();if(localMode&&replace)resetLocal(source,record)
 }
 function rebuild(){
   frame=lim(frame,0,P.len-1);index=at(frame)

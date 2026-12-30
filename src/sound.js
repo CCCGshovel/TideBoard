@@ -106,7 +106,7 @@ async function importSound(file,row=0,where=frame){
       const c=audioClip(id,t,src,b-src)
       if(mode==='new'){
         if(!confirmLeave())return
-        reset({title:a.name.replace(/\.[^.]+$/,''),shots:[blank(0,'01')],len:c.len,tracks:[{...track(),clips:[c]},track()],lines:[],queue:[]})
+        reset({title:a.name.replace(/\.[^.]+$/,''),shots:[blank(0,'01')],len:c.len,tracks:[{...track(),clips:[c]},track()],lines:[],queue:[]},0,'新工程',null,'audio-import')
         sel={kind:'audio',obj:c,row:0};touch()
       }else{remember();putSound(c,trackNo)}
       closeDlg();rebuild()
